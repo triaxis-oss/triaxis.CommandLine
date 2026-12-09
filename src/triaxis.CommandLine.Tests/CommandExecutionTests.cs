@@ -364,11 +364,15 @@ public class DerivedSyncOverridesBaseAsync : BaseWithAsync
 /// Renders every log message eagerly, like a real console/file provider would, so
 /// template rendering failures surface instead of staying latent.
 /// </summary>
-public sealed class CapturingLoggerProvider : ILoggerProvider, ILogger
+public sealed class CapturingLoggerProvider : ILoggerProvider, ILoggerFactory, ILogger
 {
     public List<string> Messages { get; } = [];
 
     public ILogger CreateLogger(string categoryName) => this;
+
+    public void AddProvider(ILoggerProvider provider)
+    {
+    }
 
     public void Dispose()
     {
@@ -389,6 +393,24 @@ public sealed class CapturingLoggerProvider : ILoggerProvider, ILogger
 [TestFixture]
 public class CommandExecutionTests
 {
+    private TextWriter _prevError = null!;
+    private StringWriter _stderr = null!;
+
+    [SetUp]
+    public void CaptureStderr()
+    {
+        _prevError = Console.Error;
+        _stderr = new StringWriter();
+        Console.SetError(_stderr);
+    }
+
+    [TearDown]
+    public void RestoreStderr()
+    {
+        Console.SetError(_prevError);
+        _stderr.Dispose();
+    }
+
     private static IToolBuilder CreateBuilder(
         string[] args, EchoState? state = null, CapturingLoggerProvider? logs = null)
     {
@@ -459,6 +481,47 @@ public class CommandExecutionTests
         await builder.RunAsync();
 
         Assert.That(logs.Messages, Is.EqualTo(new[] { "something went wrong 42" }));
+    }
+
+    [Test]
+    public async Task Run_CommandErrorException_WithoutLoggingProvider_WritesRenderedMessageToStderr()
+    {
+        await CreateBuilder(["fail"]).RunAsync();
+
+        Assert.That(_stderr.ToString(), Is.EqualTo("something went wrong 42" + Environment.NewLine));
+    }
+
+    [Test]
+    public async Task Run_CommandErrorException_WithoutLoggingProvider_UnbalancedTemplate_StillWritesToStderr()
+    {
+        var exitCode = await CreateBuilder(["fail-unbalanced"]).RunAsync();
+
+        Assert.That(exitCode, Is.EqualTo(5));
+        Assert.That(_stderr.ToString(), Does.Contain("missing {First} and {Second}").And.Contain("[1]"));
+    }
+
+    [Test]
+    public async Task Run_CommandErrorException_WithReplacedLoggerFactory_LogsThroughIt()
+    {
+        var logs = new CapturingLoggerProvider();
+        var builder = CreateBuilder(["fail"]);
+        builder.ConfigureServices(s => s.AddSingleton<ILoggerFactory>(logs));
+
+        await builder.RunAsync();
+
+        Assert.That(logs.Messages, Is.EqualTo(new[] { "something went wrong 42" }));
+        Assert.That(_stderr.ToString(), Is.Empty);
+    }
+
+    [Test]
+    public async Task Run_CommandErrorException_WithErrorsFilteredOut_StaysSilent()
+    {
+        var builder = CreateBuilder(["fail"], logs: new CapturingLoggerProvider());
+        builder.ConfigureServices(s => s.AddLogging(l => l.SetMinimumLevel(LogLevel.None)));
+
+        await builder.RunAsync();
+
+        Assert.That(_stderr.ToString(), Is.Empty);
     }
 
     [Test]

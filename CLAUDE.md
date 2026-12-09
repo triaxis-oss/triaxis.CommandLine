@@ -147,7 +147,8 @@ Installed at parse time, not in `ApplyTo`, so manually built commands (`GetComma
 ### ICommandExecutor / DefaultCommandExecutor
 
 Registered in DI. Runs the middleware chain around command execution, then calls
-`EnsureCompleteAsync` on the result. Catches `CommandErrorException` and logs it.
+`EnsureCompleteAsync` on the result. Catches `CommandErrorException` and logs it, or
+writes it to stderr when the default `LoggerFactory` has no provider.
 Replaceable via `ConfigureServices`.
 
 ### Middleware

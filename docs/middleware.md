@@ -209,6 +209,9 @@ Three kinds of errors reach middleware:
 | Anything with a registered `ExceptionMapper` | that mapper | Caught, logged, `ExitCode` from the mapper's `CommandError`. No stack trace. |
 | Everything else | System.CommandLine | Propagates out of `InvokeAsync`; System.CommandLine prints and returns non-zero. |
 
+Without a logger — the default `LoggerFactory` with no provider, as with the base package
+alone — the rendered message goes to System.CommandLine's error writer (stderr) instead.
+
 `CommandErrorException` takes a message template and arguments so it plays well with
 structured logging:
 
