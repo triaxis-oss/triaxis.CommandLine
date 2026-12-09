@@ -23,6 +23,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 [Generator]
 public class ObjectDescriptorGenerator : IIncrementalGenerator
 {
+    internal const string DefaultObjectOutputHandlerMetadataName = "triaxis.CommandLine.ObjectOutput.DefaultObjectOutputHandler`1";
+
     private const string DescriptorNamespace = "triaxis.CommandLine.Generated";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -31,7 +33,7 @@ public class ObjectDescriptorGenerator : IIncrementalGenerator
         // ObjectOutput package. Descriptors only need the base package, so they are always
         // emitted; handlers only when the consumer actually references ObjectOutput.
         var hasObjectOutput = context.CompilationProvider.Select(static (c, _) =>
-            c.GetTypeByMetadataName("triaxis.CommandLine.ObjectOutput.DefaultObjectOutputHandler`1") is not null);
+            c.GetTypeByMetadataName(DefaultObjectOutputHandlerMetadataName) is not null);
 
         var models = context.SyntaxProvider
             .ForAttributeWithMetadataName(

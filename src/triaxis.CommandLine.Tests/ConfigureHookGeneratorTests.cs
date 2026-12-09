@@ -16,9 +16,10 @@ using triaxis.CommandLine.SourceGenerator;
 public class ConfigureHookGeneratorTests
 {
     private static string? RunGeneratorAndGetEntryPoint(string userSource, OutputKind outputKind = OutputKind.ConsoleApplication)
-    {
-        var compilation = GeneratorTestCompilation.Create(userSource, "TestAssembly", outputKind);
+        => RunGeneratorAndGetEntryPoint(GeneratorTestCompilation.Create(userSource, "TestAssembly", outputKind));
 
+    private static string? RunGeneratorAndGetEntryPoint(Compilation compilation)
+    {
         var runResult = CSharpGeneratorDriver
             .Create(new CommandTreeGenerator())
             .RunGeneratorsAndUpdateCompilation(compilation, out _, out _)
@@ -272,6 +273,34 @@ public class ConfigureHookGeneratorTests
             public string Execute() => "x";
         }
         """;
+
+    [Test]
+    public void Generator_WithoutToolPackage_WithObjectOutput_EmitsUseObjectOutput()
+    {
+        var source = $$"""
+            using triaxis.CommandLine;
+
+            {{OutputCommand}}
+            """;
+
+        Assert.That(RunGeneratorAndGetEntryPoint(source), Does.Contain(".UseObjectOutput()"));
+    }
+
+    [Test]
+    public void Generator_WithoutObjectOutput_OmitsUseObjectOutput()
+    {
+        var source = $$"""
+            using triaxis.CommandLine;
+
+            {{OutputCommand}}
+            """;
+        var compilation = GeneratorTestCompilation.Create(source);
+        compilation = compilation.RemoveReferences(compilation.References.Single(r =>
+            Path.GetFileNameWithoutExtension(r.Display) == "triaxis.CommandLine.ObjectOutput"));
+
+        Assert.That(RunGeneratorAndGetEntryPoint(compilation), Does.Not.Contain(".UseObjectOutput()"),
+            "the extension method would not resolve, breaking the build");
+    }
 
     [Test]
     public void Generator_ConfigureServicesOnly_WithToolPackage_KeepsDefaultStack()
