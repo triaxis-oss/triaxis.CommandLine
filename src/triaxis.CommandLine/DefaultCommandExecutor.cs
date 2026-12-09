@@ -7,11 +7,13 @@ class DefaultCommandExecutor : ICommandExecutor
     private readonly IReadOnlyList<InvocationMiddleware> _middlewares;
     private readonly IReadOnlyList<ExceptionMapper> _exceptionMappers;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly bool _hasLogger;
 
     public DefaultCommandExecutor(
         IEnumerable<InvocationMiddleware> middlewares,
         IEnumerable<ExceptionMapper> exceptionMappers,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IEnumerable<ILoggerProvider> loggerProviders)
     {
         _middlewares = middlewares.ToArray();
         // User-registered mappers get first say; the built-in CommandErrorException
@@ -24,6 +26,8 @@ class DefaultCommandExecutor : ICommandExecutor
                 : null,
         ];
         _loggerFactory = loggerFactory;
+        // A replaced factory (e.g. Serilog.Extensions.Hosting's) logs without any registered provider
+        _hasLogger = loggerFactory is not LoggerFactory || loggerProviders.Any();
     }
 
     public async Task ExecuteAsync(InvocationContext context, Func<Task> command)
@@ -48,7 +52,9 @@ class DefaultCommandExecutor : ICommandExecutor
         catch (Exception e) when (Map(e) is { } error)
         {
             context.ExitCode = error.ExitCode;
-            var logger = _loggerFactory.CreateLogger(context.CommandType.FullName ?? context.CommandType.Name);
+            ILogger logger = _hasLogger
+                ? _loggerFactory.CreateLogger(context.CommandType.FullName ?? context.CommandType.Name)
+                : new TextWriterLogger(context.ParseResult.InvocationConfiguration.Error);
             LogError(logger, error);
         }
     }
@@ -70,6 +76,16 @@ class DefaultCommandExecutor : ICommandExecutor
                 string.Join(", ", error.MessageArguments),
                 e.GetBaseException().Message);
         }
+    }
+
+    private sealed class TextWriterLogger(TextWriter writer) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => writer.WriteLine(formatter(state, exception));
     }
 
     private CommandError? Map(Exception exception)

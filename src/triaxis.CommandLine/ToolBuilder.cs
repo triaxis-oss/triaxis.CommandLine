@@ -274,7 +274,8 @@ class ToolBuilder : IToolBuilder, IHostBuilder
         _services.AddSingleton<IConfiguration>(_configuration);
         _services.AddLogging();
         _services.TryAddSingleton<ICommandExecutor>(sp =>
-            new DefaultCommandExecutor(_middlewares, _exceptionMappers, sp.GetRequiredService<ILoggerFactory>()));
+            new DefaultCommandExecutor(_middlewares, _exceptionMappers,
+                sp.GetRequiredService<ILoggerFactory>(), sp.GetServices<ILoggerProvider>()));
 
         _serviceProvider = _services.BuildServiceProvider();
 
