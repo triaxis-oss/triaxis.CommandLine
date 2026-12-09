@@ -136,6 +136,8 @@ public class CommandTreeGenerator : IIncrementalGenerator
 
                 // Tool package (UseDefaults) detection via a type unique to it.
                 var hasToolPackage = compilation.GetTypeByMetadataName("triaxis.CommandLine.LoggingCommand") is not null;
+                // a base-only tool can reference ObjectOutput directly, so gate on the package itself, not on Tool
+                var hasObjectOutput = compilation.GetTypeByMetadataName(ObjectDescriptorGenerator.DefaultObjectOutputHandlerMetadataName) is not null;
 
                 // Object-output emission is conditional on at least one command actually
                 // producing a value for the formatter to consume. Void/Task/int/Task<int>
@@ -166,7 +168,7 @@ public class CommandTreeGenerator : IIncrementalGenerator
                 return new EntryPointModel(hasToolPackage,
                     hasToolPackage ? props.ConfigOverridePath : null,
                     hasToolPackage ? props.EnvironmentVariablePrefix : null,
-                    producesOutput,
+                    hasObjectOutput && producesOutput,
                     orderedServicesHooks,
                     orderedConfigureHooks);
             });
@@ -233,7 +235,7 @@ public class CommandTreeGenerator : IIncrementalGenerator
                         w.WriteLine(".AddCommandsFromAssembly(typeof(GeneratedProgram).Assembly)");
                         w.WriteLine(".UseSerilog()");
                         w.WriteLine(".UseVerbosityOptions()");
-                        if (model.ProducesOutput)
+                        if (model.UsesObjectOutput)
                         {
                             w.WriteLine(".UseObjectOutput()");
                         }
@@ -242,16 +244,12 @@ public class CommandTreeGenerator : IIncrementalGenerator
                         w.WriteLine(".Run();");
                         w.Indent--;
                     }
-                    else if (model.ConfigureServicesHooks.IsDefaultOrEmpty && model.ConfigureHooks.IsDefaultOrEmpty)
-                    {
-                        w.WriteLine("return global::triaxis.CommandLine.Tool.CreateBuilder(args).AddCommandsFromAssembly(typeof(GeneratedProgram).Assembly).Run();");
-                    }
                     else
                     {
                         w.WriteLine("return global::triaxis.CommandLine.Tool.CreateBuilder(args)");
                         w.Indent++;
                         w.WriteLine(".AddCommandsFromAssembly(typeof(GeneratedProgram).Assembly)");
-                        if (model.HasToolPackage && model.ProducesOutput)
+                        if (model.UsesObjectOutput)
                         {
                             w.WriteLine(".UseObjectOutput()");
                         }
@@ -3144,7 +3142,7 @@ record EntryPointModel(
     bool HasToolPackage,
     string? ConfigOverridePath,
     string? EnvironmentVariablePrefix,
-    bool ProducesOutput,
+    bool UsesObjectOutput,
     ImmutableArray<ConfigureServicesHookModel> ConfigureServicesHooks,
     ImmutableArray<ConfigureHookModel> ConfigureHooks);
 

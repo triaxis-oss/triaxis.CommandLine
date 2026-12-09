@@ -627,10 +627,11 @@ internal static class GeneratedProgram
 }
 ```
 
-The `.UseObjectOutput()` line is only emitted when at least one `[Command]` class has an
-`Execute`/`ExecuteAsync` return type that produces something the formatter can consume —
-i.e. anything other than `void`, `Task`, `int`, or `Task<int>`. For projects whose
-commands all return void/int, the call is omitted entirely; nothing in the generated
+The `.UseObjectOutput()` line is only emitted when `triaxis.CommandLine.ObjectOutput` is
+referenced — through the `Tool` meta-package or directly — and at least one `[Command]`
+class has an `Execute`/`ExecuteAsync` return type that produces something the formatter
+can consume — i.e. anything other than `void`, `Task`, `int`, or `Task<int>`. For
+projects whose commands all return void/int, the call is omitted entirely; nothing in the generated
 `Main` references `UseObjectOutput`, so trimming can drop the formatter stack. `UseDefaults`
 is kept as a convenience one-liner for hand-written `Main`s, but **it is not used by the
 generated entry point** — if you add work to `UseDefaults`, it won't run for consumers
@@ -677,7 +678,8 @@ risk of "multiple entry points".
 command discovery never relies on `Assembly.GetCallingAssembly()`. When only the base
 `triaxis.CommandLine` package is referenced (no `Tool` meta-package, detected by probing
 for `triaxis.CommandLine.LoggingCommand`), the generator emits a simpler fallback that
-calls `AddCommandsFromAssembly(typeof(GeneratedProgram).Assembly).Run()`.
+calls only `AddCommandsFromAssembly(typeof(GeneratedProgram).Assembly)`, plus
+`UseObjectOutput` and the hooks under the same conditions as above, before `Run()`.
 
 ### Builder customization via `[Configure]`
 
